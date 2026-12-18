@@ -26,6 +26,6 @@ export const SHOP_NAME = "Luana shop";
 // Telegram мэдэгдэл (шинэ захиалга ирэхэд утсанд чинь мессеж ирнэ)
 // botToken: @BotFather-аас авсан токен, chatId: @userinfobot-оос авсан Id
 export const TELEGRAM = {
-  botToken: "",
-  chatId: "",
+  botToken: "9040799501:AAFu6nl1I2cK",
+  chatId: "9270673198",
 };
