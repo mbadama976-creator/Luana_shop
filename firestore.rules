@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ↓↓↓ Энд өөрийн админ имэйлээ бичнэ (config.js дээрхтэй яг адил) ↓↓↓
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "mbadama976@gmail.com";
+    }
+
+    // Бараа: хүн бүр харна, зөвхөн админ өөрчилнө
+    match /products/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Дэлгүүрийн тохиргоо (утас, QR, данс): хүн бүр харна, зөвхөн админ өөрчилнө
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Захиалга: хэн ч шинэ захиалга өгч болно, харах/засахыг зөвхөн админ
+    match /orders/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['code', 'items', 'total', 'customer', 'status', 'createdAt'])
+        && request.resource.data.status == 'new'
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 50
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.customer.name is string
+        && request.resource.data.customer.name.size() > 0
+        && request.resource.data.customer.name.size() <= 80
+        && request.resource.data.customer.phone is string
+        && request.resource.data.customer.phone.size() >= 8
+        && request.resource.data.customer.phone.size() <= 20
+        && request.resource.data.customer.address is string
+        && request.resource.data.customer.address.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

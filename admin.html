@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Luana shop — Админ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="admin">
+  <header class="topbar">
+    <a href="./" class="logo">Luana<span>admin</span></a>
+    <button id="logoutBtn" class="btn small" hidden>Гарах</button>
+  </header>
+
+  <!-- Нэвтрэх -->
+  <section id="loginView" class="panel narrow" hidden>
+    <h2>Админ нэвтрэх</h2>
+    <form id="loginForm" class="form">
+      <input name="email" type="email" placeholder="Имэйл" required autocomplete="username" />
+      <input name="password" type="password" placeholder="Нууц үг" required autocomplete="current-password" />
+      <button class="btn primary wide" type="submit">Нэвтрэх</button>
+      <p id="loginErr" class="err"></p>
+    </form>
+  </section>
+
+  <section id="appView" hidden>
+    <nav class="tabs">
+      <button class="tab on" data-tab="orders">Захиалга <span id="newCount" class="badge" style="display:none"></span></button>
+      <button class="tab" data-tab="products">Бараа</button>
+      <button class="tab" data-tab="settings">Тохиргоо</button>
+    </nav>
+
+    <!-- Захиалга -->
+    <div id="tab-orders" class="panel">
+      <div class="row between">
+        <h2>Захиалгууд</h2>
+        <select id="orderFilter">
+          <option value="all">Бүгд</option>
+          <option value="new">Шинэ</option>
+          <option value="paid">Төлсөн</option>
+          <option value="shipped">Хүргэлтэд</option>
+          <option value="done">Дууссан</option>
+          <option value="cancelled">Цуцалсан</option>
+        </select>
+      </div>
+      <div id="orderList"></div>
+    </div>
+
+    <!-- Бараа -->
+    <div id="tab-products" class="panel" hidden>
+      <div class="row between">
+        <h2>Бараа</h2>
+        <button id="newProductBtn" class="btn primary">+ Шинэ бараа</button>
+      </div>
+      <form id="productForm" class="form card-form" hidden>
+        <h3 id="pfTitle">Шинэ бараа</h3>
+        <input name="name" placeholder="Барааны нэр" required maxlength="120" />
+        <div class="row gap">
+          <input name="price" type="number" min="0" step="100" placeholder="Үнэ (₮)" required />
+          <input name="stock" type="number" min="0" step="1" placeholder="Үлдэгдэл (хоосон = хязгааргүй)" />
+        </div>
+        <input name="category" placeholder="Ангилал (жишээ: Тоглоом)" list="catList" maxlength="40" />
+        <datalist id="catList"></datalist>
+        <textarea name="description" rows="4" placeholder="Тайлбар" maxlength="2000"></textarea>
+        <label class="check"><input name="active" type="checkbox" checked /> Сайт дээр харагдана</label>
+        <div>
+          <div class="muted small-t">Зураг (эхний зураг нь гол зураг болно)</div>
+          <div id="pfImages" class="img-edit"></div>
+          <label class="btn small upload">📷 Зураг нэмэх
+            <input id="pfFile" type="file" accept="image/*" multiple hidden />
+          </label>
+          <span id="pfUploading" class="muted small-t"></span>
+        </div>
+        <div class="row gap">
+          <button class="btn primary" type="submit">Хадгалах</button>
+          <button class="btn" type="button" id="pfCancel">Болих</button>
+        </div>
+      </form>
+      <div id="productList" class="admin-list"></div>
+    </div>
+
+    <!-- Тохиргоо -->
+    <div id="tab-settings" class="panel" hidden>
+      <h2>Дэлгүүрийн тохиргоо</h2>
+      <form id="settingsForm" class="form">
+        <h3>Холбоо барих</h3>
+        <input name="phone" placeholder="Утас (жишээ: 8525-2509)" maxlength="40" />
+        <input name="facebook" placeholder="Facebook хуудасны холбоос (https://...)" maxlength="300" />
+        <input name="instagram" placeholder="Instagram холбоос (https://...)" maxlength="300" />
+        <h3>Төлбөр</h3>
+        <div>
+          <div class="muted small-t">QPay QR кодын зураг</div>
+          <img id="qrPreview" class="qr-prev" alt="" hidden />
+          <label class="btn small upload">📷 QR зураг оруулах
+            <input id="qrFile" type="file" accept="image/*" hidden />
+          </label>
+          <button type="button" id="qrRemove" class="btn small" hidden>Устгах</button>
+        </div>
+        <input name="bankName" placeholder="Банкны нэр" maxlength="60" />
+        <input name="accountNumber" placeholder="Дансны дугаар" maxlength="40" />
+        <input name="accountName" placeholder="Данс эзэмшигчийн нэр" maxlength="80" />
+        <textarea name="deliveryNote" rows="2" placeholder="Хүргэлтийн мэдээлэл (жишээ: УБ дотор 5,000₮, 24 цагт хүргэнэ)" maxlength="300"></textarea>
+        <button class="btn primary" type="submit">Хадгалах</button>
+      </form>
+    </div>
+  </section>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
