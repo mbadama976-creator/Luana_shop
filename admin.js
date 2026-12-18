@@ -16,7 +16,6 @@ let products = [];
 let orders = [];
 let editingId = null;
 let pfImages = [];
-let qrUrl = "";
 
 const STATUS = {
   new: "Шинэ", paid: "Төлсөн", shipped: "Хүргэлтэд", done: "Дууссан", cancelled: "Цуцалсан",
@@ -61,6 +60,7 @@ function start() {
   }, (e) => { console.error(e); toast("Бараа ачаалж чадсангүй"); }));
   unsub.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), (s) => {
     orders = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    checkNewOrders(orders);
     renderOrders();
   }, (e) => { console.error(e); toast("Захиалга ачаалж чадсангүй"); }));
   loadSettings();
@@ -218,42 +218,113 @@ async function upload(file) {
 }
 
 // ---------- Тохиргоо ----------
+let accounts = [];
+
 async function loadSettings() {
   try {
     const s = await getDoc(doc(db, "settings", "shop"));
     const d = s.exists() ? s.data() : {};
     const f = $("settingsForm");
-    for (const k of ["phone", "facebook", "instagram", "bankName", "accountNumber", "accountName", "deliveryNote"]) {
-      F(f,k).value = d[k] || "";
-    }
-    qrUrl = d.qpayQrUrl || "";
-    renderQr();
+    const phones = Array.isArray(d.phones) ? d.phones : String(d.phone || "").split(/[,\n]|\s{2,}/);
+    F(f, "phones").value = phones.map((p) => p.trim()).filter(Boolean).join("\n");
+    for (const k of ["facebook", "instagram", "deliveryNote"]) F(f, k).value = d[k] || "";
+    if (Array.isArray(d.accounts)) accounts = d.accounts.map((a) => ({ ...a }));
+    else if (d.accountNumber || d.qpayQrUrl) {
+      accounts = [{ bankName: d.bankName || "", accountNumber: d.accountNumber || "", accountName: d.accountName || "", qrUrl: d.qpayQrUrl || "" }];
+    } else accounts = [];
+    if (!accounts.length) accounts.push({ bankName: "", accountNumber: "", accountName: "", qrUrl: "" });
+    renderAccounts();
   } catch (err) { console.error(err); }
 }
-function renderQr() {
-  $("qrPreview").hidden = !qrUrl;
-  $("qrRemove").hidden = !qrUrl;
-  if (qrUrl) $("qrPreview").src = img(qrUrl, 400);
+
+function renderAccounts() {
+  $("accountList").replaceChildren(...accounts.map((a, i) => {
+    const inp = (key, ph, max) => el("input", {
+      value: a[key] || "", placeholder: ph, maxlength: max,
+      oninput: (e) => { a[key] = e.target.value; },
+    });
+    const file = el("input", { type: "file", accept: "image/*", hidden: true,
+      onchange: async (e) => {
+        const fl = e.target.files[0]; e.target.value = "";
+        if (!fl) return;
+        try { a.qrUrl = await upload(fl); renderAccounts(); toast("QR оруулсан. «Хадгалах» дарна уу."); }
+        catch (err) { console.error(err); toast("Зураг оруулж чадсангүй"); }
+      } });
+    return el("div", { class: "acc" },
+      el("div", { class: "row between" },
+        el("b", {}, `Данс ${i + 1}`),
+        el("button", { type: "button", class: "btn small danger",
+          onclick: () => { if (confirm("Энэ дансыг хасах уу?")) { accounts.splice(i, 1); renderAccounts(); } } }, "Хасах"),
+      ),
+      inp("bankName", "Банкны нэр (жишээ: Голомт банк)", 60),
+      inp("accountNumber", "Дансны дугаар / IBAN", 40),
+      inp("accountName", "Данс эзэмшигчийн нэр", 80),
+      el("div", { class: "row" },
+        a.qrUrl ? el("img", { class: "qr-prev", src: img(a.qrUrl, 300), alt: "" }) : null,
+        el("label", { class: "btn small upload" }, a.qrUrl ? "📷 QR солих" : "📷 QPay QR оруулах (заавал биш)", file),
+        a.qrUrl ? el("button", { type: "button", class: "btn small", onclick: () => { a.qrUrl = ""; renderAccounts(); } }, "QR устгах") : null,
+      ),
+    );
+  }));
 }
-$("qrFile").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  e.target.value = "";
-  if (!file) return;
-  try { qrUrl = await upload(file); renderQr(); toast("QR оруулсан. «Хадгалах» дарна уу."); }
-  catch (err) { console.error(err); toast("Зураг оруулж чадсангүй"); }
+$("addAccount").addEventListener("click", () => {
+  accounts.push({ bankName: "", accountNumber: "", accountName: "", qrUrl: "" });
+  renderAccounts();
 });
-$("qrRemove").addEventListener("click", () => { qrUrl = ""; renderQr(); });
 
 $("settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
-  const data = { qpayQrUrl: qrUrl };
-  for (const k of ["phone", "facebook", "instagram", "bankName", "accountNumber", "accountName", "deliveryNote"]) {
-    data[k] = F(f,k).value.trim();
-  }
+  const data = {
+    phones: F(f, "phones").value.split("\n").map((p) => p.trim()).filter(Boolean).slice(0, 5),
+    accounts: accounts
+      .map((a) => ({ bankName: (a.bankName || "").trim(), accountNumber: (a.accountNumber || "").trim(), accountName: (a.accountName || "").trim(), qrUrl: a.qrUrl || "" }))
+      .filter((a) => a.accountNumber || a.qrUrl),
+  };
+  for (const k of ["facebook", "instagram", "deliveryNote"]) data[k] = F(f, k).value.trim();
   for (const k of ["facebook", "instagram"]) {
     if (data[k] && !data[k].startsWith("https://")) { toast(`${k} холбоос https:// -ээр эхлэх ёстой`); return; }
   }
+  // хуучин талбаруудыг цэвэрлэх
+  Object.assign(data, { phone: "", bankName: "", accountNumber: "", accountName: "", qpayQrUrl: "" });
   try { await setDoc(doc(db, "settings", "shop"), data, { merge: true }); toast("Хадгалагдлаа ✓"); }
   catch (err) { console.error(err); toast("Хадгалж чадсангүй"); }
 });
+
+// ---------- Шинэ захиалгын мэдэгдэл ----------
+let knownOrders = null;
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1320].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.start(t); o.stop(t + 0.17);
+    });
+  } catch {}
+}
+export function checkNewOrders(list) {
+  const ids = new Set(list.map((o) => o.id));
+  if (knownOrders) {
+    const fresh = list.filter((o) => !knownOrders.has(o.id) && o.status === "new");
+    if (fresh.length) {
+      const o = fresh[0];
+      const msg = `Шинэ захиалга: ${o.code || ""} · ${money(o.total)}`;
+      beep(); toast("🛍️ " + msg);
+      document.title = `(${fresh.length}) Шинэ захиалга — Luana`;
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Luana shop", { body: msg }); } catch {}
+    }
+  }
+  knownOrders = ids;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "Luana shop — Админ"; });
+if ("Notification" in window && Notification.permission !== "granted") {
+  $("notifyBtn").hidden = false;
+  $("notifyBtn").addEventListener("click", async () => {
+    try { const p = await Notification.requestPermission(); if (p === "granted") { $("notifyBtn").hidden = true; toast("Мэдэгдэл асаалаа"); } } catch {}
+    beep();
+  });
+}

@@ -216,30 +216,64 @@ function checkoutForm() {
   return f;
 }
 
-function showPayment(order) {
+function getAccounts() {
   const s = settings;
+  if (Array.isArray(s.accounts) && s.accounts.length) return s.accounts.filter((x) => x && (x.accountNumber || x.qrUrl));
+  if (s.accountNumber || s.qpayQrUrl) return [{ bankName: s.bankName, accountNumber: s.accountNumber, accountName: s.accountName, qrUrl: s.qpayQrUrl }];
+  return [];
+}
+function getPhones() {
+  const s = settings;
+  if (Array.isArray(s.phones) && s.phones.length) return s.phones.filter(Boolean);
+  return String(s.phone || "").split(/[,\n]|\s{2,}/).map((x) => x.trim()).filter(Boolean);
+}
+const qrDownload = (u) => (u && u.includes("res.cloudinary.com") && u.includes("/upload/"))
+  ? u.replace("/upload/", "/upload/fl_attachment:luana-qpay-qr/") : u;
+
+function showPayment(order) {
+  const accs = getAccounts();
+  const phones = getPhones();
+  const ref = `${order.code} ${order.customer.phone}`;
+  let sel = 0;
+  const accBox = el("div");
+
+  function renderAcc() {
+    const a = accs[sel];
+    if (!a) { put(accBox); return; }
+    put(accBox,
+      accs.length > 1 ? el("div", { class: "bank-tabs" }, accs.map((x, i) =>
+        el("button", { class: "chip" + (i === sel ? " on" : ""), onclick: () => { sel = i; renderAcc(); } }, x.bankName || `Данс ${i + 1}`))) : null,
+      a.qrUrl ? el("div", { class: "qr" },
+        el("img", { src: img(a.qrUrl, 600), alt: "QPay QR" }),
+        el("p", { class: "muted small-t" }, "Өөр утаснаас: банкны апп-аараа QR-ийг уншуулна."),
+        el("p", { class: "muted small-t" }, "Энэ утаснаас: QR зургийг хадгалаад, банкны апп → QPay → зургаас уншуулна."),
+        el("a", { class: "btn small", href: qrDownload(a.qrUrl), target: "_blank", rel: "noopener" }, "⬇ QR зураг хадгалах"),
+      ) : null,
+      a.accountNumber ? el("div", { class: "bank" },
+        a.bankName ? el("div", {}, "Банк: ", el("b", {}, a.bankName)) : null,
+        el("div", {}, "Данс: ", el("b", {}, a.accountNumber),
+          el("button", { class: "copy", onclick: () => copy(a.accountNumber) }, "хуулах")),
+        a.accountName ? el("div", {}, "Хүлээн авагч: ", el("b", {}, a.accountName)) : null,
+      ) : null,
+    );
+  }
+  renderAcc();
+
   put($("cartBody"),
     el("div", { class: "done" }, "✓"),
     el("h2", { class: "center" }, "Захиалга хүлээн авлаа!"),
     el("p", { class: "center muted" }, "Захиалгын дугаар: ", el("b", {}, order.code)),
-    el("div", { class: "total" }, el("span", {}, "Төлөх дүн"), el("b", {}, money(order.total))),
-    el("h3", {}, "Төлбөр төлөх"),
-    s.qpayQrUrl ? el("div", { class: "qr" },
-      el("img", { src: img(s.qpayQrUrl, 600), alt: "QPay QR" }),
-      el("p", { class: "muted small-t" }, "Банкны апп-аараа QR кодыг уншуулж төлнө үү.")) : null,
-    s.accountNumber ? el("div", { class: "bank" },
-      s.bankName ? el("div", {}, "Банк: ", el("b", {}, s.bankName)) : null,
-      el("div", {}, "Данс: ", el("b", {}, s.accountNumber),
-        el("button", { class: "copy", onclick: () => copy(s.accountNumber) }, "хуулах")),
-      s.accountName ? el("div", {}, "Хүлээн авагч: ", el("b", {}, s.accountName)) : null,
-    ) : null,
+    el("div", { class: "total" }, el("span", {}, "Төлөх дүн"), el("b", {}, money(order.total)),
+      el("button", { class: "copy", onclick: () => copy(String(order.total)) }, "хуулах")),
+    el("h3", {}, accs.length > 1 ? "Төлбөр төлөх данс сонгоно уу" : "Төлбөр төлөх"),
+    accs.length ? accBox : el("p", { class: "muted" }, "Төлбөрийн мэдээллийг бид утсаар хэлж өгнө."),
     el("div", { class: "bank" },
-      el("div", {}, "Гүйлгээний утга: ", el("b", {}, `${order.code} ${order.customer.phone}`),
-        el("button", { class: "copy", onclick: () => copy(`${order.code} ${order.customer.phone}`) }, "хуулах")),
+      el("div", {}, "Гүйлгээний утга: ", el("b", {}, ref),
+        el("button", { class: "copy", onclick: () => copy(ref) }, "хуулах")),
     ),
-    el("p", { class: "muted small-t" },
-      "Төлбөр орсны дараа бид тантай холбогдож хүргэлтээ тохирно.",
-      s.phone ? ` Асуух зүйл байвал: ${s.phone}` : ""),
+    el("p", { class: "muted small-t" }, "Төлбөр орсны дараа бид тантай холбогдож хүргэлтээ тохирно."),
+    phones.length ? el("div", { class: "phones" }, el("span", { class: "muted small-t" }, "Асуух зүйл байвал:"),
+      phones.map((p) => el("a", { class: "btn small", href: "tel:" + p.replace(/[^0-9+]/g, "") }, "📞 " + p))) : null,
     el("button", { class: "btn wide", onclick: () => closeModal("cartModal") }, "Дэлгүүр рүү буцах"),
   );
 }
@@ -251,7 +285,7 @@ async function copy(t) {
 function renderFooter() {
   const s = settings;
   const links = [];
-  if (s.phone) links.push(el("a", { href: "tel:" + String(s.phone).replace(/[^0-9+]/g, "") }, "📞 " + s.phone));
+  for (const p of getPhones()) links.push(el("a", { href: "tel:" + p.replace(/[^0-9+]/g, "") }, "📞 " + p));
   if (s.facebook && String(s.facebook).startsWith("https://")) links.push(el("a", { href: s.facebook, target: "_blank", rel: "noopener" }, "Facebook"));
   if (s.instagram && String(s.instagram).startsWith("https://")) links.push(el("a", { href: s.instagram, target: "_blank", rel: "noopener" }, "Instagram"));
   $("footer").replaceChildren(el("div", { class: "flinks" }, links), el("div", { class: "muted" }, "© Luana shop"));

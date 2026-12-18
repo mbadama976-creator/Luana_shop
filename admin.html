@@ -11,7 +11,10 @@
 <body class="admin">
   <header class="topbar">
     <a href="./" class="logo">Luana<span>admin</span></a>
-    <button id="logoutBtn" class="btn small" hidden>Гарах</button>
+    <div class="row">
+      <button id="notifyBtn" class="btn small" hidden>🔔 Мэдэгдэл асаах</button>
+      <button id="logoutBtn" class="btn small" hidden>Гарах</button>
+    </div>
   </header>
 
   <!-- Нэвтрэх -->
@@ -86,21 +89,14 @@
       <h2>Дэлгүүрийн тохиргоо</h2>
       <form id="settingsForm" class="form">
         <h3>Холбоо барих</h3>
-        <input name="phone" placeholder="Утас (жишээ: 8525-2509)" maxlength="40" />
+        <div class="muted small-t">Утасны дугаарууд (нэг мөрөнд нэг дугаар)</div>
+        <textarea name="phones" rows="2" placeholder="8525-2509&#10;9560-0006" maxlength="200"></textarea>
         <input name="facebook" placeholder="Facebook хуудасны холбоос (https://...)" maxlength="300" />
         <input name="instagram" placeholder="Instagram холбоос (https://...)" maxlength="300" />
-        <h3>Төлбөр</h3>
-        <div>
-          <div class="muted small-t">QPay QR кодын зураг</div>
-          <img id="qrPreview" class="qr-prev" alt="" hidden />
-          <label class="btn small upload">📷 QR зураг оруулах
-            <input id="qrFile" type="file" accept="image/*" hidden />
-          </label>
-          <button type="button" id="qrRemove" class="btn small" hidden>Устгах</button>
-        </div>
-        <input name="bankName" placeholder="Банкны нэр" maxlength="60" />
-        <input name="accountNumber" placeholder="Дансны дугаар" maxlength="40" />
-        <input name="accountName" placeholder="Данс эзэмшигчийн нэр" maxlength="80" />
+        <h3>Төлбөр авах дансууд</h3>
+        <div class="muted small-t">Хэд хэдэн данс нэмж болно. Худалдан авагч аль нэгийг нь сонгож төлнө.</div>
+        <div id="accountList" class="acc-list"></div>
+        <button type="button" id="addAccount" class="btn small">+ Данс нэмэх</button>
         <textarea name="deliveryNote" rows="2" placeholder="Хүргэлтийн мэдээлэл (жишээ: УБ дотор 5,000₮, 24 цагт хүргэнэ)" maxlength="300"></textarea>
         <button class="btn primary" type="submit">Хадгалах</button>
       </form>
