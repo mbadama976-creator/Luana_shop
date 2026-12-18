@@ -5,7 +5,7 @@ import {
   collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { app, db, money, img, el, toast } from "./common.js";
+import { app, db, money, img, el, toast, splitPhones } from "./common.js";
 import { ADMIN_EMAIL, CLOUDINARY } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -225,8 +225,7 @@ async function loadSettings() {
     const s = await getDoc(doc(db, "settings", "shop"));
     const d = s.exists() ? s.data() : {};
     const f = $("settingsForm");
-    const phones = Array.isArray(d.phones) ? d.phones : String(d.phone || "").split(/[,\n]|\s{2,}/);
-    F(f, "phones").value = phones.map((p) => p.trim()).filter(Boolean).join("\n");
+    F(f, "phones").value = splitPhones(Array.isArray(d.phones) && d.phones.length ? d.phones : String(d.phone || "")).join("\n");
     for (const k of ["facebook", "instagram", "deliveryNote"]) F(f, k).value = d[k] || "";
     if (Array.isArray(d.accounts)) accounts = d.accounts.map((a) => ({ ...a }));
     else if (d.accountNumber || d.qpayQrUrl) {
@@ -276,7 +275,7 @@ $("settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
   const data = {
-    phones: F(f, "phones").value.split("\n").map((p) => p.trim()).filter(Boolean).slice(0, 5),
+    phones: splitPhones(F(f, "phones").value),
     accounts: accounts
       .map((a) => ({ bankName: (a.bankName || "").trim(), accountNumber: (a.accountNumber || "").trim(), accountName: (a.accountName || "").trim(), qrUrl: a.qrUrl || "" }))
       .filter((a) => a.accountNumber || a.qrUrl),

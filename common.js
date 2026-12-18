@@ -44,3 +44,17 @@ export function toast(msg) {
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove("show"), 2600);
 }
+
+// "85252509 95600006" гэх мэт нэг мөрөнд бичсэн дугааруудыг салгана
+export function splitPhones(input) {
+  const list = Array.isArray(input) ? input : [input];
+  const tokens = list.join("\n").split(/[\s,;\/|]+/).filter(Boolean);
+  const out = [];
+  let cur = "";
+  for (const t of tokens) {
+    cur = cur ? cur + " " + t : t;
+    if (cur.replace(/\D/g, "").length >= 8) { out.push(cur); cur = ""; }
+  }
+  if (cur && /\d/.test(cur)) out.push(cur);
+  return [...new Set(out)].slice(0, 5);
+}

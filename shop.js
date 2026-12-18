@@ -1,7 +1,7 @@
 import {
   collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, money, img, el, toast } from "./common.js";
+import { db, money, img, el, toast, splitPhones } from "./common.js";
 import { TELEGRAM } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -226,8 +226,7 @@ function getAccounts() {
 }
 function getPhones() {
   const s = settings;
-  if (Array.isArray(s.phones) && s.phones.length) return s.phones.filter(Boolean);
-  return String(s.phone || "").split(/[,\n]|\s{2,}/).map((x) => x.trim()).filter(Boolean);
+  return splitPhones(Array.isArray(s.phones) && s.phones.length ? s.phones : String(s.phone || ""));
 }
 const qrDownload = (u) => (u && u.includes("res.cloudinary.com") && u.includes("/upload/"))
   ? u.replace("/upload/", "/upload/fl_attachment:luana-qpay-qr/") : u;
