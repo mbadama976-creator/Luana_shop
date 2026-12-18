@@ -2,6 +2,7 @@ import {
   collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, money, img, el, toast } from "./common.js";
+import { TELEGRAM } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 const put = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
@@ -205,6 +206,7 @@ function checkoutForm() {
     };
     try {
       await addDoc(collection(db, "orders"), order);
+      notifyTelegram(order);
       cart = {}; saveCart();
       showPayment(order);
     } catch (e) {
@@ -276,6 +278,26 @@ function showPayment(order) {
       phones.map((p) => el("a", { class: "btn small", href: "tel:" + p.replace(/[^0-9+]/g, "") }, "📞 " + p))) : null,
     el("button", { class: "btn wide", onclick: () => closeModal("cartModal") }, "Дэлгүүр рүү буцах"),
   );
+}
+
+function notifyTelegram(o) {
+  try {
+    if (!TELEGRAM?.botToken || !TELEGRAM?.chatId) return;
+    const c = o.customer;
+    const text = [
+      `🛍️ Шинэ захиалга ${o.code}`,
+      `💰 ${money(o.total)}`,
+      `👤 ${c.name}  📞 ${c.phone}`,
+      `📍 ${c.address}`,
+      c.note ? `📝 ${c.note}` : "",
+      "",
+      ...o.items.map((i) => `• ${i.name} × ${i.qty} = ${money(i.price * i.qty)}`),
+    ].filter((x) => x !== null).join("\n").slice(0, 3500);
+    const body = new URLSearchParams({ chat_id: String(TELEGRAM.chatId), text });
+    fetch(`https://api.telegram.org/bot${TELEGRAM.botToken}/sendMessage`, {
+      method: "POST", mode: "no-cors", body, keepalive: true,
+    }).catch(() => {});
+  } catch {}
 }
 
 async function copy(t) {

@@ -22,3 +22,10 @@ export const CLOUDINARY = {
 };
 
 export const SHOP_NAME = "Luana shop";
+
+// Telegram мэдэгдэл (шинэ захиалга ирэхэд утсанд чинь мессеж ирнэ)
+// botToken: @BotFather-аас авсан токен, chatId: @userinfobot-оос авсан Id
+export const TELEGRAM = {
+  botToken: "",
+  chatId: "",
+};
