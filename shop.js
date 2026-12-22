@@ -56,6 +56,7 @@ async function load() {
     renderCats();
     renderGrid();
     renderFooter();
+    renderBanner();
   } catch (e) {
     console.error(e);
     $("status").textContent = "Бараа ачаалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.";
@@ -93,6 +94,7 @@ function card(p) {
     el("button", { class: "card-img", onclick: () => openProduct(p.id), "aria-label": p.name },
       pic ? el("img", { src: pic, alt: p.name || "", loading: "lazy" }) : el("div", { class: "noimg" }, "🛍️"),
       soldOut ? el("span", { class: "tag" }, "Дууссан") : null,
+      p.freeDelivery && !soldOut ? el("span", { class: "tag fdtag" }, "🚚 Хүргэлт үнэгүй") : null,
     ),
     el("div", { class: "card-info" },
       el("h3", { onclick: () => openProduct(p.id) }, p.name || ""),
@@ -122,6 +124,7 @@ function openProduct(id) {
       imgs.map((u) => el("img", { src: u, alt: "", onclick: () => { main.src = u; } }))) : null,
     el("h2", {}, p.name || ""),
     el("div", { class: "price big-price" }, money(p.price)),
+    p.freeDelivery ? el("div", { class: "fd-line" }, "🚚 Энэ бараа хүргэлт үнэгүй") : null,
     p.category ? el("div", { class: "muted" }, p.category) : null,
     p.description ? el("p", { class: "desc" }, p.description) : null,
     typeof p.stock === "number" ? el("div", { class: "muted" }, soldOut ? "Дууссан" : `Үлдэгдэл: ${p.stock}`) : null,
@@ -146,13 +149,45 @@ function openCart() {
   openModal("cartModal");
 }
 
+let deliveryMethod = "delivery";
+
+function calcDelivery(method = deliveryMethod) {
+  const sub = cartTotal();
+  const fee = Math.max(0, Number(settings.deliveryFee) || 0);
+  const over = Math.max(0, Number(settings.freeOver) || 0);
+  if (method === "pickup") return { fee: 0, note: "Очиж авах тул хүргэлтийн төлбөргүй" };
+  if (!fee) return { fee: 0, note: "" };
+  if (cartLines().some((l) => l.p.freeDelivery)) return { fee: 0, note: "🎉 Хүргэлт үнэгүй бараатай тул хүргэлт үнэгүй" };
+  if (over > 0 && sub >= over) return { fee: 0, note: `🎉 ${money(over)}-аас дээш захиалгад хүргэлт үнэгүй` };
+  return { fee, note: over > 0 ? `Дахиад ${money(over - sub)}-ийн бараа авбал хүргэлт үнэгүй` : "" };
+}
+
+function totalsBox() {
+  const box = el("div", { class: "totals" });
+  box.update = () => {
+    const sub = cartTotal();
+    const d = calcDelivery();
+    put(box,
+      el("div", { class: "trow" }, el("span", {}, "Барааны дүн"), el("span", {}, money(sub))),
+      el("div", { class: "trow" }, el("span", {}, deliveryMethod === "pickup" ? "Очиж авна" : "Хүргэлт"),
+        el("span", {}, d.fee ? money(d.fee) : "Үнэгүй")),
+      d.note ? el("div", { class: "tnote" }, d.note) : null,
+      el("div", { class: "trow big-t" }, el("span", {}, "Нийт"), el("b", {}, money(sub + d.fee))),
+    );
+  };
+  box.update();
+  return box;
+}
+
 function renderCart() {
   const lines = cartLines();
   const body = $("cartBody");
   if (!lines.length) {
-    put(body,el("h2", {}, "Сагс"), el("p", { class: "muted" }, "Сагс хоосон байна."));
+    put(body, el("h2", {}, "Сагс"), el("p", { class: "muted" }, "Сагс хоосон байна."));
     return;
   }
+  if (!settings.pickupEnabled) deliveryMethod = "delivery";
+  const totals = totalsBox();
   put(body,
     el("h2", {}, "Сагс"),
     el("div", { class: "lines" }, lines.map(({ p, qty }) =>
@@ -160,7 +195,7 @@ function renderCart() {
         p.images?.[0] ? el("img", { src: img(p.images[0], 160), alt: "" }) : el("div", { class: "noimg thumb" }, "🛍️"),
         el("div", { class: "grow" },
           el("div", { class: "lname" }, p.name || ""),
-          el("div", { class: "muted" }, money(p.price)),
+          el("div", { class: "muted" }, money(p.price), p.freeDelivery ? el("span", { class: "fd" }, "🚚 Үнэгүй") : null),
         ),
         el("div", { class: "qty small" },
           el("button", { onclick: () => { cart[p.id]--; if (cart[p.id] <= 0) delete cart[p.id]; saveCart(); renderCart(); } }, "−"),
@@ -169,21 +204,37 @@ function renderCart() {
         ),
       )
     )),
-    el("div", { class: "total" }, el("span", {}, "Нийт"), el("b", {}, money(cartTotal()))),
-    checkoutForm(),
+    totals,
+    checkoutForm(totals),
   );
 }
 
-function checkoutForm() {
+function checkoutForm(totals) {
+  const addr = el("textarea", { name: "address", placeholder: "Хаяг (дүүрэг, хороо, байр, тоот)", maxlength: 300, rows: 2 });
+  const pickupInfo = el("div", { class: "bank small-t" }, "📍 ", settings.pickupAddress || "Очиж авах хаягийг бид утсаар хэлнэ.");
+  function applyMethod() {
+    const pick = deliveryMethod === "pickup";
+    addr.hidden = pick; addr.required = !pick;
+    pickupInfo.hidden = !pick;
+    methodBtns.forEach((b) => b.classList.toggle("on", b.dataset.m === deliveryMethod));
+    totals.update();
+  }
+  const methodBtns = [
+    el("button", { type: "button", class: "chip", "data-m": "delivery", onclick: () => { deliveryMethod = "delivery"; applyMethod(); } }, "🚚 Хүргүүлэх"),
+    el("button", { type: "button", class: "chip", "data-m": "pickup", onclick: () => { deliveryMethod = "pickup"; applyMethod(); } }, "🏪 Очиж авах"),
+  ];
   const f = el("form", { class: "form" },
     el("h3", {}, "Хүргэлтийн мэдээлэл"),
+    settings.pickupEnabled ? el("div", { class: "bank-tabs" }, methodBtns) : null,
     el("input", { name: "name", placeholder: "Нэр", required: true, maxlength: 80 }),
     el("input", { name: "phone", placeholder: "Утасны дугаар", required: true, inputmode: "tel", maxlength: 20, pattern: "[0-9 +\\-]{8,20}" }),
-    el("textarea", { name: "address", placeholder: "Хаяг (дүүрэг, хороо, байр, тоот)", required: true, maxlength: 300, rows: 2 }),
+    addr,
+    pickupInfo,
     el("textarea", { name: "note", placeholder: "Нэмэлт тэмдэглэл (заавал биш)", maxlength: 300, rows: 2 }),
     settings.deliveryNote ? el("p", { class: "muted small-t" }, settings.deliveryNote) : null,
     el("button", { class: "btn primary wide", type: "submit" }, "Захиалах"),
   );
+  applyMethod();
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const btn = f.querySelector("button[type=submit]");
@@ -191,14 +242,20 @@ function checkoutForm() {
     const fd = new FormData(f);
     const lines = cartLines();
     const code = "L" + Date.now().toString().slice(-6);
+    const subtotal = cartTotal();
+    const d = calcDelivery();
+    const pick = deliveryMethod === "pickup";
     const order = {
       code,
       items: lines.map(({ p, qty }) => ({ id: p.id, name: p.name, price: p.price, qty })),
-      total: cartTotal(),
+      subtotal,
+      deliveryFee: d.fee,
+      delivery: pick ? "pickup" : "delivery",
+      total: subtotal + d.fee,
       customer: {
         name: String(fd.get("name") || "").trim(),
         phone: String(fd.get("phone") || "").trim(),
-        address: String(fd.get("address") || "").trim(),
+        address: pick ? "Очиж авна" : String(fd.get("address") || "").trim(),
         note: String(fd.get("note") || "").trim(),
       },
       status: "new",
@@ -264,6 +321,8 @@ function showPayment(order) {
     el("div", { class: "done" }, "✓"),
     el("h2", { class: "center" }, "Захиалга хүлээн авлаа!"),
     el("p", { class: "center muted" }, "Захиалгын дугаар: ", el("b", {}, order.code)),
+    el("p", { class: "center muted small-t" },
+      `Бараа ${money(order.subtotal)} + ${order.delivery === "pickup" ? "очиж авна" : "хүргэлт " + (order.deliveryFee ? money(order.deliveryFee) : "үнэгүй")}`),
     el("div", { class: "total" }, el("span", {}, "Төлөх дүн"), el("b", {}, money(order.total)),
       el("button", { class: "copy", onclick: () => copy(String(order.total)) }, "хуулах")),
     el("h3", {}, accs.length > 1 ? "Төлбөр төлөх данс сонгоно уу" : "Төлбөр төлөх"),
@@ -285,7 +344,7 @@ function notifyTelegram(o) {
     const c = o.customer;
     const text = [
       `🛍️ Шинэ захиалга ${o.code}`,
-      `💰 ${money(o.total)}`,
+      `💰 ${money(o.total)} (бараа ${money(o.subtotal)} + ${o.delivery === "pickup" ? "очиж авна" : "хүргэлт " + money(o.deliveryFee)})`,
       `👤 ${c.name}  📞 ${c.phone}`,
       `📍 ${c.address}`,
       c.note ? `📝 ${c.note}` : "",
@@ -301,6 +360,19 @@ function notifyTelegram(o) {
 
 async function copy(t) {
   try { await navigator.clipboard.writeText(t); toast("Хуулагдлаа"); } catch { toast(t); }
+}
+
+function renderBanner() {
+  const over = Number(settings.freeOver) || 0;
+  const fee = Number(settings.deliveryFee) || 0;
+  const b = $("banner");
+  if (!b) return;
+  const parts = [];
+  if (fee && over) parts.push(`🚚 ${money(over)}-аас дээш захиалгад хүргэлт үнэгүй`);
+  else if (fee) parts.push(`🚚 Хүргэлт ${money(fee)}`);
+  if (settings.pickupEnabled) parts.push("🏪 Очиж авах боломжтой");
+  b.textContent = parts.join("  ·  ");
+  b.hidden = !parts.length;
 }
 
 function renderFooter() {

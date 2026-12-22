@@ -89,7 +89,8 @@ function orderCard(o) {
   }, Object.entries(STATUS).map(([k, v]) => el("option", { value: k, selected: o.status === k }, v)));
   const c = o.customer || {};
   // Захиалгын дүнг барааны үнээр дахин тооцож шалгах
-  const recomputed = (o.items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const recomputed = (o.items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0) + (Number(o.deliveryFee) || 0);
+  const dl = o.delivery === "pickup" ? "🏪 Очиж авна" : `🚚 Хүргэлт: ${o.deliveryFee ? money(o.deliveryFee) : "үнэгүй"}`;
   return el("div", { class: "order status-" + (o.status || "new") },
     el("div", { class: "row between" },
       el("b", {}, o.code || o.id.slice(0, 6)),
@@ -102,7 +103,7 @@ function orderCard(o) {
     el("ul", { class: "items" }, (o.items || []).map((i) =>
       el("li", {}, `${i.name} × ${i.qty}`, el("span", {}, money(i.price * i.qty))))),
     el("div", { class: "row between" },
-      el("b", {}, "Нийт: " + money(o.total)),
+      el("div", {}, el("div", { class: "muted small-t" }, dl), el("b", {}, "Нийт: " + money(o.total))),
       sel,
     ),
     recomputed !== o.total ? el("div", { class: "err" }, "⚠ Дүн таарахгүй байна, шалгаарай") : null,
@@ -124,6 +125,7 @@ function renderProducts() {
           money(p.price),
           typeof p.stock === "number" ? ` · Үлдэгдэл: ${p.stock}` : "",
           p.category ? ` · ${p.category}` : "",
+          p.freeDelivery ? " · 🚚 Үнэгүй хүргэлт" : "",
           p.active ? "" : " · Нуусан"),
       ),
       el("button", { class: "btn small", onclick: () => editProduct(p) }, "Засах"),
@@ -145,6 +147,7 @@ function editProduct(p) {
   F(f,"category").value = p?.category || "";
   F(f,"description").value = p?.description || "";
   F(f,"active").checked = p ? !!p.active : true;
+  F(f,"freeDelivery").checked = !!p?.freeDelivery;
   pfImages = [...(p?.images || [])];
   renderPfImages();
   f.hidden = false;
@@ -183,6 +186,7 @@ $("productForm").addEventListener("submit", async (e) => {
     category: F(f,"category").value.trim(),
     description: F(f,"description").value.trim(),
     active: F(f,"active").checked,
+    freeDelivery: F(f,"freeDelivery").checked,
     images: pfImages,
     updatedAt: serverTimestamp(),
   };
@@ -226,7 +230,10 @@ async function loadSettings() {
     const d = s.exists() ? s.data() : {};
     const f = $("settingsForm");
     F(f, "phones").value = splitPhones(Array.isArray(d.phones) && d.phones.length ? d.phones : String(d.phone || "")).join("\n");
-    for (const k of ["facebook", "instagram", "deliveryNote"]) F(f, k).value = d[k] || "";
+    for (const k of ["facebook", "instagram", "deliveryNote", "pickupAddress"]) F(f, k).value = d[k] || "";
+    F(f, "deliveryFee").value = d.deliveryFee ?? "";
+    F(f, "freeOver").value = d.freeOver || "";
+    F(f, "pickupEnabled").checked = !!d.pickupEnabled;
     if (Array.isArray(d.accounts)) accounts = d.accounts.map((a) => ({ ...a }));
     else if (d.accountNumber || d.qpayQrUrl) {
       accounts = [{ bankName: d.bankName || "", accountNumber: d.accountNumber || "", accountName: d.accountName || "", qrUrl: d.qpayQrUrl || "" }];
@@ -280,7 +287,10 @@ $("settingsForm").addEventListener("submit", async (e) => {
       .map((a) => ({ bankName: (a.bankName || "").trim(), accountNumber: (a.accountNumber || "").trim(), accountName: (a.accountName || "").trim(), qrUrl: a.qrUrl || "" }))
       .filter((a) => a.accountNumber || a.qrUrl),
   };
-  for (const k of ["facebook", "instagram", "deliveryNote"]) data[k] = F(f, k).value.trim();
+  for (const k of ["facebook", "instagram", "deliveryNote", "pickupAddress"]) data[k] = F(f, k).value.trim();
+  data.deliveryFee = Math.max(0, Math.round(Number(F(f, "deliveryFee").value) || 0));
+  data.freeOver = Math.max(0, Math.round(Number(F(f, "freeOver").value) || 0));
+  data.pickupEnabled = F(f, "pickupEnabled").checked;
   for (const k of ["facebook", "instagram"]) {
     if (data[k] && !data[k].startsWith("https://")) { toast(`${k} холбоос https:// -ээр эхлэх ёстой`); return; }
   }

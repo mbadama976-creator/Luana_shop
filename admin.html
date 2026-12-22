@@ -68,6 +68,7 @@
         <datalist id="catList"></datalist>
         <textarea name="description" rows="4" placeholder="Тайлбар" maxlength="2000"></textarea>
         <label class="check"><input name="active" type="checkbox" checked /> Сайт дээр харагдана</label>
+        <label class="check"><input name="freeDelivery" type="checkbox" /> 🚚 Энэ бараа хүргэлт үнэгүй</label>
         <div>
           <div class="muted small-t">Зураг (эхний зураг нь гол зураг болно)</div>
           <div id="pfImages" class="img-edit"></div>
@@ -97,7 +98,18 @@
         <div class="muted small-t">Хэд хэдэн данс нэмж болно. Худалдан авагч аль нэгийг нь сонгож төлнө.</div>
         <div id="accountList" class="acc-list"></div>
         <button type="button" id="addAccount" class="btn small">+ Данс нэмэх</button>
-        <textarea name="deliveryNote" rows="2" placeholder="Хүргэлтийн мэдээлэл (жишээ: УБ дотор 5,000₮, 24 цагт хүргэнэ)" maxlength="300"></textarea>
+        <h3>Хүргэлт</h3>
+        <div class="row gap">
+          <label class="fld">Хүргэлтийн төлбөр (₮)
+            <input name="deliveryFee" type="number" min="0" step="500" placeholder="5000" />
+          </label>
+          <label class="fld">Хэдээс дээш үнэгүй (₮)
+            <input name="freeOver" type="number" min="0" step="1000" placeholder="0 = байхгүй" />
+          </label>
+        </div>
+        <label class="check"><input name="pickupEnabled" type="checkbox" /> «Очиж авах» сонголттой (хүргэлтийн төлбөргүй)</label>
+        <textarea name="pickupAddress" rows="2" placeholder="Очиж авах хаяг, цаг (жишээ: БЗД 26-р хороо, ... 10:00–20:00)" maxlength="300"></textarea>
+        <textarea name="deliveryNote" rows="2" placeholder="Хүргэлтийн нэмэлт мэдээлэл (жишээ: УБ дотор 24 цагт хүргэнэ)" maxlength="300"></textarea>
         <button class="btn primary" type="submit">Хадгалах</button>
       </form>
     </div>
