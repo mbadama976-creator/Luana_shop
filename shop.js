@@ -1,8 +1,8 @@
 import {
   collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, money, img, el, toast, splitPhones } from "./common.js?v=5";
-import { TELEGRAM } from "./config.js?v=5";
+import { db, money, img, el, toast, splitPhones } from "./common.js?v=8";
+import { TELEGRAM } from "./config.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const put = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
