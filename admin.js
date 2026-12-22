@@ -5,8 +5,8 @@ import {
   collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { app, db, money, img, el, toast, splitPhones } from "./common.js";
-import { ADMIN_EMAIL, CLOUDINARY } from "./config.js";
+import { app, db, money, img, el, toast, splitPhones } from "./common.js?v=5";
+import { ADMIN_EMAIL, CLOUDINARY } from "./config.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const F = (form, n) => form.elements.namedItem(n);
