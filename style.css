@@ -291,3 +291,16 @@ main { max-width: 1100px; margin: 0 auto; padding: 4px 18px 40px; }
 @media (prefers-reduced-motion: reduce) {
   .loader.go .piece { animation: none; opacity: 1; }
 }
+.cat-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.small-chip { padding: 5px 11px; font-size: 13px; }
+.pcats { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.restock { font-size: 12px; color: #a0602a; font-weight: 700; }
+.req-btn { border: 0; border-radius: 999px; padding: 7px 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 13px; }
+.card.sold .card-img img { filter: grayscale(.35) opacity(.85); }
+.soldbox { background: #fff4e6; border-radius: 14px; padding: 12px 14px; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.soldbox.ok { background: #e8f6ee; }
+#reqFilter { width: auto; }
+.admin .topbar .logo { min-width: 0; }
+.admin .wordmark-img { height: 34px; }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tab { white-space: nowrap; }

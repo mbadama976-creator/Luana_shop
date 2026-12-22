@@ -1,8 +1,8 @@
 import {
   collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, money, img, el, toast, splitPhones } from "./common.js?v=8";
-import { TELEGRAM } from "./config.js?v=8";
+import { db, money, img, el, toast, splitPhones, catsOf } from "./common.js?v=9";
+import { TELEGRAM } from "./config.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const put = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
@@ -84,7 +84,7 @@ function hideLoader() {
 setTimeout(() => { if (!loaderHidden) { loaderHidden = true; const L = $("loader"); if (L) { L.classList.add("done"); setTimeout(() => L.remove(), 600); } } }, 9000);
 
 function renderCats() {
-  const cats = ["Бүгд", ...new Set(products.map((p) => p.category).filter(Boolean))];
+  const cats = ["Бүгд", ...new Set(products.flatMap(catsOf))];
   const nav = $("cats");
   nav.replaceChildren(
     ...cats.map((c) =>
@@ -99,7 +99,7 @@ function renderCats() {
 function renderGrid() {
   const q = searchText.trim().toLowerCase();
   const list = products.filter((p) =>
-    (activeCat === "Бүгд" || p.category === activeCat) &&
+    (activeCat === "Бүгд" || catsOf(p).includes(activeCat)) &&
     (!q || (p.name || "").toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q))
   );
   $("status").textContent = products.length === 0 ? "Одоогоор бараа нэмэгдээгүй байна." :
@@ -110,7 +110,7 @@ function renderGrid() {
 function card(p) {
   const soldOut = typeof p.stock === "number" && p.stock <= 0;
   const pic = img(p.images?.[0], 500);
-  return el("article", { class: "card" },
+  return el("article", { class: "card" + (soldOut ? " sold" : "") },
     el("button", { class: "card-img", onclick: () => openProduct(p.id), "aria-label": p.name },
       pic ? el("img", { src: pic, alt: p.name || "", loading: "lazy" }) : el("div", { class: "noimg" }, "🛍️"),
       soldOut ? el("span", { class: "tag" }, "Дууссан") : null,
@@ -118,19 +118,19 @@ function card(p) {
     ),
     el("div", { class: "card-info" },
       el("h3", { onclick: () => openProduct(p.id) }, p.name || ""),
+      soldOut && p.restockNote ? el("div", { class: "restock" }, "⏳ " + p.restockNote) : null,
       el("div", { class: "row" },
         el("b", { class: "price" }, money(p.price)),
-        el("button", {
-          class: "add", disabled: soldOut, "aria-label": "Сагсанд нэмэх",
-          onclick: () => addToCart(p.id),
-        }, "+"),
+        soldOut
+          ? el("button", { class: "req-btn", onclick: () => openProduct(p.id, true) }, "Хүсэлт")
+          : el("button", { class: "add", "aria-label": "Сагсанд нэмэх", onclick: () => addToCart(p.id) }, "+"),
       ),
     ),
   );
 }
 
 // ---------- Барааны дэлгэрэнгүй ----------
-function openProduct(id) {
+function openProduct(id, showRequest = false) {
   const p = products.find((x) => x.id === id);
   if (!p) return;
   const imgs = (p.images || []).map((u) => img(u, 900)).filter(Boolean);
@@ -138,6 +138,8 @@ function openProduct(id) {
   const soldOut = typeof p.stock === "number" && p.stock <= 0;
   let qty = 1;
   const qtyEl = el("span", { class: "qty-n" }, "1");
+  const cats = catsOf(p);
+  const reqBox = el("div");
   put($("productBody"),
     imgs.length ? main : el("div", { class: "noimg big" }, "🛍️"),
     imgs.length > 1 ? el("div", { class: "thumbs" },
@@ -145,22 +147,85 @@ function openProduct(id) {
     el("h2", {}, p.name || ""),
     el("div", { class: "price big-price" }, money(p.price)),
     p.freeDelivery ? el("div", { class: "fd-line" }, "🚚 Энэ бараа хүргэлт үнэгүй") : null,
-    p.category ? el("div", { class: "muted" }, p.category) : null,
+    cats.length ? el("div", { class: "pcats" }, cats.map((c) =>
+      el("button", { class: "chip small-chip", onclick: () => { activeCat = c; renderCats(); renderGrid(); closeModal("productModal"); } }, c))) : null,
     p.description ? el("p", { class: "desc" }, p.description) : null,
-    typeof p.stock === "number" ? el("div", { class: "muted" }, soldOut ? "Дууссан" : `Үлдэгдэл: ${p.stock}`) : null,
-    el("div", { class: "row buy" },
-      el("div", { class: "qty" },
-        el("button", { onclick: () => { qty = Math.max(1, qty - 1); qtyEl.textContent = qty; } }, "−"),
-        qtyEl,
-        el("button", { onclick: () => { qty++; qtyEl.textContent = qty; } }, "+"),
-      ),
-      el("button", {
-        class: "btn primary", disabled: soldOut,
-        onclick: () => { addToCart(p.id, qty); closeModal("productModal"); },
-      }, "Сагслах"),
-    ),
+    soldOut
+      ? el("div", { class: "soldbox" },
+          el("b", {}, "Энэ бараа одоогоор дууссан байна."),
+          p.restockNote ? el("div", {}, "⏳ " + p.restockNote) : null,
+          el("div", { class: "muted small-t" }, "Танд хэрэгтэй бол хүсэлт үлдээгээрэй. Бид тантай холбогдож хариу өгнө."),
+        )
+      : (typeof p.stock === "number" ? el("div", { class: "muted" }, `Үлдэгдэл: ${p.stock}`) : null),
+    soldOut
+      ? reqBox
+      : el("div", { class: "row buy" },
+          el("div", { class: "qty" },
+            el("button", { onclick: () => { qty = Math.max(1, qty - 1); qtyEl.textContent = qty; } }, "−"),
+            qtyEl,
+            el("button", { onclick: () => { qty++; qtyEl.textContent = qty; } }, "+"),
+          ),
+          el("button", {
+            class: "btn primary",
+            onclick: () => { addToCart(p.id, qty); closeModal("productModal"); },
+          }, "Сагслах"),
+        ),
   );
+  if (soldOut) put(reqBox, requestForm(p));
   openModal("productModal");
+  if (showRequest) setTimeout(() => reqBox.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+}
+
+// ---------- Дууссан бараанд хүсэлт ----------
+function requestForm(p) {
+  const f = el("form", { class: "form" },
+    el("h3", {}, "🔔 Нэмж захиалах хүсэлт"),
+    el("input", { name: "name", placeholder: "Нэр", required: true, maxlength: 80 }),
+    el("input", { name: "phone", placeholder: "Утасны дугаар", required: true, inputmode: "tel", maxlength: 20, pattern: "[0-9 +\\-]{8,20}" }),
+    el("div", { class: "row gap" },
+      el("label", { class: "fld" }, "Хэдэн ширхэг",
+        el("input", { name: "qty", type: "number", min: 1, max: 999, value: 1, required: true })),
+      el("label", { class: "fld" }, "Хэзээ хэрэгтэй вэ",
+        el("input", { name: "neededBy", placeholder: "ж: 1-р сарын 10", maxlength: 60 })),
+    ),
+    el("textarea", { name: "note", placeholder: "Нэмэлт (өнгө, хэмжээ г.м.)", maxlength: 300, rows: 2 }),
+    el("button", { class: "btn primary wide", type: "submit" }, "Хүсэлт илгээх"),
+  );
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = f.querySelector("button[type=submit]");
+    btn.disabled = true; btn.textContent = "Илгээж байна...";
+    const fd = new FormData(f);
+    const r = {
+      productId: p.id,
+      productName: String(p.name || "").slice(0, 120),
+      name: String(fd.get("name") || "").trim(),
+      phone: String(fd.get("phone") || "").trim(),
+      qty: Math.max(1, Math.min(999, Math.round(Number(fd.get("qty")) || 1))),
+      neededBy: String(fd.get("neededBy") || "").trim(),
+      note: String(fd.get("note") || "").trim(),
+      status: "new",
+      createdAt: serverTimestamp(),
+    };
+    try {
+      await addDoc(collection(db, "requests"), r);
+      notifyTelegramText([
+        `🔔 Дууссан бараанд хүсэлт`,
+        `📦 ${r.productName} × ${r.qty}`,
+        `👤 ${r.name}  📞 ${r.phone}`,
+        r.neededBy ? `📅 Хэзээ: ${r.neededBy}` : "",
+        r.note ? `📝 ${r.note}` : "",
+      ].filter(Boolean).join("\n"));
+      put(f.parentNode || f, el("div", { class: "soldbox ok" },
+        el("b", {}, "✓ Хүсэлт хүлээн авлаа!"),
+        el("div", {}, "Бараа ирэх боломжтой эсэхийг шалгаад тантай удахгүй холбогдоно.")));
+    } catch (e) {
+      console.error(e);
+      toast("Хүсэлт илгээж чадсангүй. Дахин оролдоно уу.");
+      btn.disabled = false; btn.textContent = "Хүсэлт илгээх";
+    }
+  });
+  return f;
 }
 
 // ---------- Сагс ----------
@@ -356,6 +421,14 @@ function showPayment(order) {
       phones.map((p) => el("a", { class: "btn small", href: "tel:" + p.replace(/[^0-9+]/g, "") }, "📞 " + p))) : null,
     el("button", { class: "btn wide", onclick: () => closeModal("cartModal") }, "Дэлгүүр рүү буцах"),
   );
+}
+
+function notifyTelegramText(text) {
+  try {
+    if (!TELEGRAM?.botToken || !TELEGRAM?.chatId) return;
+    const body = new URLSearchParams({ chat_id: String(TELEGRAM.chatId), text: String(text).slice(0, 3500) });
+    fetch(`https://api.telegram.org/bot${TELEGRAM.botToken}/sendMessage`, { method: "POST", mode: "no-cors", body, keepalive: true }).catch(() => {});
+  } catch {}
 }
 
 function notifyTelegram(o) {

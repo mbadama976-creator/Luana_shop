@@ -6,13 +6,13 @@
   <meta name="robots" content="noindex" />
   <title>Luana shop — Админ</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body class="admin">
   <header class="topbar">
-    <a href="./" class="logo"><img src="luana-logo-hex.png" alt="" class="logo-img" /><img src="luana-wordmark.png?v=8" alt="Luana shop" class="wordmark-img" /></a>
+    <a href="./" class="logo"><img src="luana-logo-hex.png" alt="" class="logo-img" /><img src="luana-wordmark.png?v=9" alt="Luana shop" class="wordmark-img" /></a>
     <div class="row">
-      <button id="notifyBtn" class="btn small" hidden>🔔 Мэдэгдэл асаах</button>
+      <button id="notifyBtn" class="btn small" title="Мэдэгдэл асаах" hidden>🔔</button>
       <button id="logoutBtn" class="btn small" hidden>Гарах</button>
     </div>
   </header>
@@ -31,6 +31,7 @@
   <section id="appView" hidden>
     <nav class="tabs">
       <button class="tab on" data-tab="orders">Захиалга <span id="newCount" class="badge" style="display:none"></span></button>
+      <button class="tab" data-tab="requests">Хүсэлт <span id="reqCount" class="badge" style="display:none"></span></button>
       <button class="tab" data-tab="products">Бараа</button>
       <button class="tab" data-tab="settings">Тохиргоо</button>
     </nav>
@@ -51,6 +52,21 @@
       <div id="orderList"></div>
     </div>
 
+    <!-- Хүсэлт (дууссан бараа) -->
+    <div id="tab-requests" class="panel" hidden>
+      <div class="row between">
+        <h2>Нэмж захиалах хүсэлт</h2>
+        <select id="reqFilter">
+          <option value="all">Бүгд</option>
+          <option value="new">Шинэ</option>
+          <option value="contacted">Холбогдсон</option>
+          <option value="ordered">Захиалсан</option>
+          <option value="closed">Хаасан</option>
+        </select>
+      </div>
+      <div id="reqList"></div>
+    </div>
+
     <!-- Бараа -->
     <div id="tab-products" class="panel" hidden>
       <div class="row between">
@@ -64,11 +80,13 @@
           <input name="price" type="number" min="0" step="100" placeholder="Үнэ (₮)" required />
           <input name="stock" type="number" min="0" step="1" placeholder="Үлдэгдэл (хоосон = хязгааргүй)" />
         </div>
-        <input name="category" placeholder="Ангилал (жишээ: Тоглоом)" list="catList" maxlength="40" />
-        <datalist id="catList"></datalist>
+        <input name="category" placeholder="Ангилал — олон бол таслалаар: Тоглоом, Хөлөгт тоглоом" maxlength="160" />
+        <div id="catPick" class="cat-pick"></div>
+        
         <textarea name="description" rows="4" placeholder="Тайлбар" maxlength="2000"></textarea>
         <label class="check"><input name="active" type="checkbox" checked /> Сайт дээр харагдана</label>
         <label class="check"><input name="freeDelivery" type="checkbox" /> 🚚 Энэ бараа хүргэлт үнэгүй</label>
+        <input name="restockNote" placeholder="Дууссан үед харагдах тайлбар (ж: 10–14 хоногт ирнэ)" maxlength="80" />
         <div>
           <div class="muted small-t">Зураг (эхний зураг нь гол зураг болно)</div>
           <div id="pfImages" class="img-edit"></div>
@@ -115,6 +133,6 @@
     </div>
   </section>
 
-  <script type="module" src="admin.js?v=8"></script>
+  <script type="module" src="admin.js?v=9"></script>
 </body>
 </html>

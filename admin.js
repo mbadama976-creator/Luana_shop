@@ -5,8 +5,8 @@ import {
   collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { app, db, money, img, el, toast, splitPhones } from "./common.js?v=8";
-import { ADMIN_EMAIL, CLOUDINARY } from "./config.js?v=8";
+import { app, db, money, img, el, toast, splitPhones, catsOf } from "./common.js?v=9";
+import { ADMIN_EMAIL, CLOUDINARY } from "./config.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const F = (form, n) => form.elements.namedItem(n);
@@ -49,7 +49,7 @@ $("logoutBtn").addEventListener("click", () => signOut(auth));
 document.querySelectorAll(".tab").forEach((t) =>
   t.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
-    for (const name of ["orders", "products", "settings"]) $("tab-" + name).hidden = t.dataset.tab !== name;
+    for (const name of ["orders", "requests", "products", "settings"]) $("tab-" + name).hidden = t.dataset.tab !== name;
   })
 );
 
@@ -63,6 +63,7 @@ function start() {
     checkNewOrders(orders);
     renderOrders();
   }, (e) => { console.error(e); toast("Захиалга ачаалж чадсангүй"); }));
+  watchRequests();
   loadSettings();
 }
 
@@ -113,8 +114,7 @@ function orderCard(o) {
 
 // ---------- Бараа ----------
 function renderProducts() {
-  $("catList").replaceChildren(...[...new Set(products.map((p) => p.category).filter(Boolean))]
-    .map((c) => el("option", { value: c })));
+  renderCatPick();
   if (!products.length) { $("productList").replaceChildren(el("p", { class: "muted" }, "Бараа алга. «+ Шинэ бараа» дарж нэмнэ үү.")); return; }
   $("productList").replaceChildren(...products.map((p) =>
     el("div", { class: "aitem" + (p.active ? "" : " off") },
@@ -124,7 +124,7 @@ function renderProducts() {
         el("div", { class: "muted small-t" },
           money(p.price),
           typeof p.stock === "number" ? ` · Үлдэгдэл: ${p.stock}` : "",
-          p.category ? ` · ${p.category}` : "",
+          catsOf(p).length ? ` · ${catsOf(p).join(", ")}` : "",
           p.freeDelivery ? " · 🚚 Үнэгүй хүргэлт" : "",
           p.active ? "" : " · Нуусан"),
       ),
@@ -144,7 +144,9 @@ function editProduct(p) {
   F(f,"name").value = p?.name || "";
   F(f,"price").value = p?.price ?? "";
   F(f,"stock").value = typeof p?.stock === "number" ? p.stock : "";
-  F(f,"category").value = p?.category || "";
+  F(f,"category").value = p ? catsOf(p).join(", ") : "";
+  F(f,"restockNote").value = p?.restockNote || "";
+  renderCatPick();
   F(f,"description").value = p?.description || "";
   F(f,"active").checked = p ? !!p.active : true;
   F(f,"freeDelivery").checked = !!p?.freeDelivery;
@@ -183,7 +185,9 @@ $("productForm").addEventListener("submit", async (e) => {
     name: F(f,"name").value.trim(),
     price: Math.max(0, Math.round(Number(F(f,"price").value) || 0)),
     stock: stockRaw === "" ? null : Math.max(0, Math.round(Number(stockRaw))),
-    category: F(f,"category").value.trim(),
+    categories: catsOf({ category: F(f,"category").value }),
+    category: catsOf({ category: F(f,"category").value }).join(", "),
+    restockNote: F(f,"restockNote").value.trim(),
     description: F(f,"description").value.trim(),
     active: F(f,"active").checked,
     freeDelivery: F(f,"freeDelivery").checked,
@@ -202,6 +206,68 @@ async function removeProduct(p) {
   if (!confirm(`«${p.name}» барааг устгах уу? Буцаах боломжгүй.`)) return;
   try { await deleteDoc(doc(db, "products", p.id)); toast("Устгагдлаа"); }
   catch (err) { console.error(err); toast("Устгаж чадсангүй"); }
+}
+
+// ---------- Ангилал сонгох товчнууд ----------
+function renderCatPick() {
+  const box = $("catPick"); if (!box) return;
+  const f = $("productForm"); const inp = F(f, "category");
+  const cur = catsOf({ category: inp.value });
+  const all = [...new Set(products.flatMap(catsOf))];
+  box.replaceChildren(...all.map((c) => el("button", {
+    type: "button", class: "chip small-chip" + (cur.includes(c) ? " on" : ""),
+    onclick: () => {
+      const now = catsOf({ category: inp.value });
+      inp.value = (now.includes(c) ? now.filter((x) => x !== c) : [...now, c]).join(", ");
+      renderCatPick();
+    },
+  }, c)));
+}
+document.addEventListener("input", (e) => { if (e.target?.name === "category") renderCatPick(); });
+
+// ---------- Дууссан бараанд ирсэн хүсэлт ----------
+const REQ = { new: "Шинэ", contacted: "Холбогдсон", ordered: "Захиалсан", closed: "Хаасан" };
+let requests = [];
+let knownReq = null;
+$("reqFilter").addEventListener("change", renderRequests);
+function watchRequests() {
+  unsub.push(onSnapshot(query(collection(db, "requests"), orderBy("createdAt", "desc")), (s) => {
+    requests = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const ids = new Set(requests.map((r) => r.id));
+    if (knownReq) {
+      const fresh = requests.filter((r) => !knownReq.has(r.id));
+      if (fresh.length) { beep(); toast(`🔔 Шинэ хүсэлт: ${fresh[0].productName} × ${fresh[0].qty}`); }
+    }
+    knownReq = ids;
+    renderRequests();
+  }, (e) => { console.error(e); }));
+}
+function renderRequests() {
+  const f = $("reqFilter").value;
+  const list = requests.filter((r) => f === "all" || r.status === f);
+  const n = requests.filter((r) => r.status === "new").length;
+  $("reqCount").textContent = n; $("reqCount").style.display = n ? "" : "none";
+  if (!list.length) { $("reqList").replaceChildren(el("p", { class: "muted" }, "Хүсэлт алга.")); return; }
+  $("reqList").replaceChildren(...list.map((r) => {
+    const d = r.createdAt?.toDate ? r.createdAt.toDate() : null;
+    return el("div", { class: "order status-" + (r.status === "new" ? "new" : r.status === "closed" ? "cancelled" : r.status === "ordered" ? "done" : "paid") },
+      el("div", { class: "row between" }, el("b", {}, `📦 ${r.productName || ""} × ${r.qty || 1}`),
+        el("span", { class: "muted small-t" }, d ? d.toLocaleString("mn-MN") : "")),
+      el("div", {}, el("b", {}, r.name || ""), " · ",
+        el("a", { href: "tel:" + String(r.phone || "").replace(/[^0-9+]/g, "") }, r.phone || "")),
+      r.neededBy ? el("div", {}, "📅 Хэзээ хэрэгтэй: " + r.neededBy) : null,
+      r.note ? el("div", { class: "muted" }, "📝 " + r.note) : null,
+      el("div", { class: "row between" },
+        el("select", { onchange: async (e) => {
+          try { await updateDoc(doc(db, "requests", r.id), { status: e.target.value }); toast("Шинэчлэгдлээ"); }
+          catch (err) { console.error(err); toast("Хадгалж чадсангүй"); } } },
+          Object.entries(REQ).map(([k, v]) => el("option", { value: k, selected: r.status === k }, v))),
+        el("button", { class: "btn small danger", onclick: async () => {
+          if (!confirm("Энэ хүсэлтийг устгах уу?")) return;
+          try { await deleteDoc(doc(db, "requests", r.id)); } catch (err) { console.error(err); toast("Устгаж чадсангүй"); } } }, "Устгах"),
+      ),
+    );
+  }));
 }
 
 // ---------- Cloudinary руу зураг оруулах ----------

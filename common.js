@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./config.js?v=8";
+import { firebaseConfig } from "./config.js?v=9";
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
@@ -57,4 +57,10 @@ export function splitPhones(input) {
   }
   if (cur && /\d/.test(cur)) out.push(cur);
   return [...new Set(out)].slice(0, 5);
+}
+
+// Барааны ангиллууд (олон ангилалтай байж болно)
+export function catsOf(p) {
+  const raw = Array.isArray(p?.categories) && p.categories.length ? p.categories : String(p?.category || "").split(/[,;\/\n]/);
+  return [...new Set(raw.map((c) => String(c).trim()).filter(Boolean))];
 }
