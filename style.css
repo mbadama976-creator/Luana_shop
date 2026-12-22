@@ -256,3 +256,37 @@ main { max-width: 1100px; margin: 0 auto; padding: 4px 18px 40px; }
 .trow.big-t { font-size: 17px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
 .tnote { font-size: 13px; color: var(--ok); font-weight: 700; }
 .fld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+
+/* ---------- Logo / hero ---------- */
+.logo { display: inline-flex; align-items: center; gap: 8px; }
+.logo-img { width: 34px; height: 37px; object-fit: contain; }
+.hero-img { width: 100%; aspect-ratio: 1024 / 440; object-fit: cover; border-radius: 20px; margin-bottom: 14px; box-shadow: 0 4px 18px rgba(60,30,40,.10); }
+
+/* ---------- Loader ---------- */
+.loader {
+  position: fixed; inset: 0; z-index: 200;
+  background: radial-gradient(ellipse at 50% 45%, #f1f0ee 0%, #e3e2df 70%, #d9d7d4 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  transition: opacity .45s ease, visibility .45s;
+}
+.loader.done { opacity: 0; visibility: hidden; }
+.stack { position: relative; width: min(42vw, 200px); aspect-ratio: 382 / 878; }
+.piece { position: absolute; display: block; max-width: none; opacity: 0; transform-origin: 50% 100%; }
+.loader.go .piece { animation: drop .62s cubic-bezier(.3,.0,.4,1) both; }
+.loader.go .p0 { animation-delay: .05s; }
+.loader.go .p1 { animation-delay: .38s; }
+.loader.go .p2 { animation-delay: .71s; }
+.loader.go .p3 { animation-delay: 1.04s; }
+.loader.go .p4 { animation-delay: 1.37s; }
+@keyframes drop {
+  0%   { opacity: 1; transform: translateY(-110vh) rotate(-4deg); }
+  62%  { opacity: 1; transform: translateY(0) scale(1.04, .9); }
+  78%  { transform: translateY(-5%) scale(.98, 1.03) rotate(1deg); }
+  90%  { transform: translateY(0) scale(1.01, .98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.loader-t { font-weight: 700; color: #8a7f86; font-size: 14px; opacity: 0; animation: fadein .4s 1.9s forwards; }
+@keyframes fadein { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .loader.go .piece { animation: none; opacity: 1; }
+}

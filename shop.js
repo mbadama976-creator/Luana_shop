@@ -57,11 +57,31 @@ async function load() {
     renderGrid();
     renderFooter();
     renderBanner();
+    hideLoader();
   } catch (e) {
     console.error(e);
     $("status").textContent = "Бараа ачаалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.";
+    hideLoader();
   }
 }
+
+// ---------- Ачаалах анимэйшн ----------
+let loaderHidden = false;
+function hideLoader() {
+  const L = $("loader");
+  if (!L || loaderHidden) return;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!window.__loaderGo && !reduce) { setTimeout(hideLoader, 150); return; } // анимэйшн эхлэхийг хүлээнэ
+  const minMs = reduce ? 300 : 2600; // бүх хэсэг унаж дуусаад жаахан зогсоно
+  const wait = Math.max(0, (window.__loaderGo || Date.now()) + minMs - Date.now());
+  setTimeout(() => {
+    if (loaderHidden) return;
+    loaderHidden = true;
+    L.classList.add("done");
+    setTimeout(() => L.remove(), 600);
+  }, wait);
+}
+setTimeout(() => { if (!loaderHidden) { loaderHidden = true; const L = $("loader"); if (L) { L.classList.add("done"); setTimeout(() => L.remove(), 600); } } }, 9000);
 
 function renderCats() {
   const cats = ["Бүгд", ...new Set(products.map((p) => p.category).filter(Boolean))];
